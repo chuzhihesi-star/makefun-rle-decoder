@@ -13,7 +13,9 @@ Speed notes (measured against split/int, byte-loop and regex variants):
   letters into spaces lets str.split() cut out the count strings.
 - Counts are parsed by dict lookup instead of int(): a table for 1..499
   covers nearly every count in practice, and __missing__ falls back to
-  int() for larger counts, so any valid count still works.
+  int() for larger counts, so any valid count still works. For a short
+  line the table would cost more to build (~60 us) than int() costs to
+  parse the few counts, so short lines parse with int() directly.
 - Expansion is one C-level map(mul, letters, counts) feeding str.join.
 """
 
@@ -39,10 +41,11 @@ letters = line.translate(
     {48: None, 49: None, 50: None, 51: None, 52: None,
      53: None, 54: None, 55: None, 56: None, 57: None, 10: None}
 )
-counts = map(
-    Counts((str(i), i) for i in range(1, 500)).__getitem__,
-    line.translate({i: 32 for i in range(97, 123)}).split(),
-)
+raw_counts = line.translate({i: 32 for i in range(97, 123)}).split()
+if len(line) > 4096:
+    counts = map(Counts((str(i), i) for i in range(1, 500)).__getitem__, raw_counts)
+else:
+    counts = map(int, raw_counts)
 decoded = "".join(map(mul, letters, counts)).encode()
 
 with open(output_dir + "/" + name[:-3] + ".out", "wb") as f:
